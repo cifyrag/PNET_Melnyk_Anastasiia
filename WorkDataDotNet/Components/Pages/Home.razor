@@ -1,0 +1,73 @@
+@page "/"
+@using WorkDataDotNet.Services
+@using WorkDataDotNet.Models
+@inject IBookService BookService
+@inject IOrderService OrderService
+@inject ICrudService<Customer> CustomerService
+@inject ICrudService<Author> AuthorService
+@rendermode InteractiveServer
+
+<PageTitle>Книгарня - Головна</PageTitle>
+
+<h2>Книгарня - Система управління</h2>
+
+<div class="row mt-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary mb-3">
+            <div class="card-body">
+                <h5 class="card-title">Книги</h5>
+                <p class="card-text display-6">@bookCount</p>
+                <a href="/books" class="text-white">Переглянути &rarr;</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-success mb-3">
+            <div class="card-body">
+                <h5 class="card-title">Автори</h5>
+                <p class="card-text display-6">@authorCount</p>
+                <a href="/authors" class="text-white">Переглянути &rarr;</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-info mb-3">
+            <div class="card-body">
+                <h5 class="card-title">Клієнти</h5>
+                <p class="card-text display-6">@customerCount</p>
+                <a href="/customers" class="text-white">Переглянути &rarr;</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-warning mb-3">
+            <div class="card-body">
+                <h5 class="card-title">Замовлення</h5>
+                <p class="card-text display-6">@orderCount</p>
+                <a href="/orders" class="text-white">Переглянути &rarr;</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+@code {
+    private int bookCount;
+    private int authorCount;
+    private int customerCount;
+    private int orderCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var books = await BookService.GetAllBooksAsync();
+        var authors = await AuthorService.GetAllAsync();
+        var customers = await CustomerService.GetAllAsync();
+        var orders = await OrderService.GetAllOrdersAsync();
+
+        bookCount = books.Count;
+        authorCount = authors.Count;
+        customerCount = customers.Count;
+        orderCount = orders.Count;
+    }
+}

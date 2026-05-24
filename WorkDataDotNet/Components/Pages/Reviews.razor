@@ -1,0 +1,193 @@
+@page "/reviews"
+@using WorkDataDotNet.Models
+@using WorkDataDotNet.Services
+@inject ICrudService<Review> ReviewService
+@inject IBookService BookService
+@inject ICrudService<Customer> CustomerService
+@rendermode InteractiveServer
+
+<PageTitle>Відгуки</PageTitle>
+
+<h3>Відгуки</h3>
+
+<div class="mb-3">
+    <button class="btn btn-primary" @onclick="ShowCreateForm">
+        <i class="bi bi-plus-circle"></i> Додати відгук
+    </button>
+</div>
+
+@if (showForm)
+{
+    <div class="card mb-3">
+        <div class="card-header">
+            <h5>@(editingReview.Id == 0 ? "Новий відгук" : "Редагування відгуку")</h5>
+        </div>
+        <div class="card-body">
+            <EditForm Model="editingReview" OnValidSubmit="SaveReview">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Книга</label>
+                        <InputSelect class="form-select" @bind-Value="editingReview.BookId">
+                            <option value="0">-- Виберіть книгу --</option>
+                            @if (books != null)
+                            {
+                                @foreach (var b in books)
+                                {
+                                    <option value="@b.Id">@b.Title</option>
+                                }
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="@(() => editingReview.BookId)" />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Клієнт</label>
+                        <InputSelect class="form-select" @bind-Value="editingReview.CustomerId">
+                            <option value="0">-- Виберіть клієнта --</option>
+                            @if (customers != null)
+                            {
+                                @foreach (var c in customers)
+                                {
+                                    <option value="@c.Id">@c.FullName</option>
+                                }
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="@(() => editingReview.CustomerId)" />
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Оцінка (1-5)</label>
+                        <InputNumber class="form-control" @bind-Value="editingReview.Rating" min="1" max="5" />
+                        <ValidationMessage For="@(() => editingReview.Rating)" />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Коментар</label>
+                    <InputTextArea class="form-control" rows="3" @bind-Value="editingReview.Comment" />
+                </div>
+
+                <button type="submit" class="btn btn-success me-2">Зберегти</button>
+                <button type="button" class="btn btn-secondary" @onclick="CancelEdit">Скасувати</button>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (reviews == null)
+{
+    <p>Завантаження...</p>
+}
+else if (!reviews.Any())
+{
+    <p class="text-muted">Відгуків не знайдено.</p>
+}
+else
+{
+    <table class="table table-striped table-hover">
+        <thead class="table-dark">
+            <tr>
+                <th>ID</th>
+                <th>Книга</th>
+                <th>Клієнт</th>
+                <th>Оцінка</th>
+                <th>Коментар</th>
+                <th>Дата</th>
+                <th>Дії</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var review in reviews)
+            {
+                <tr>
+                    <td>@review.Id</td>
+                    <td>@review.Book?.Title</td>
+                    <td>@review.Customer?.FullName</td>
+                    <td>
+                        @for (int i = 0; i < review.Rating; i++)
+                        {
+                            <span class="text-warning">&#9733;</span>
+                        }
+                        @for (int i = review.Rating; i < 5; i++)
+                        {
+                            <span class="text-muted">&#9733;</span>
+                        }
+                    </td>
+                    <td>@(review.Comment?.Length > 50 ? review.Comment[..50] + "..." : review.Comment)</td>
+                    <td>@review.ReviewDate.ToString("dd.MM.yyyy")</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => EditReview(review)">Редагувати</button>
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteReview(review.Id)">Видалити</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Review>? reviews;
+    private List<Book>? books;
+    private List<Customer>? customers;
+    private Review editingReview = new();
+    private bool showForm;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        reviews = await ReviewService.GetAllAsync();
+        books = await BookService.GetAllBooksAsync();
+        customers = await CustomerService.GetAllAsync();
+    }
+
+    private void ShowCreateForm()
+    {
+        editingReview = new Review();
+        showForm = true;
+    }
+
+    private void EditReview(Review review)
+    {
+        editingReview = new Review
+        {
+            Id = review.Id,
+            BookId = review.BookId,
+            CustomerId = review.CustomerId,
+            Rating = review.Rating,
+            Comment = review.Comment
+        };
+        showForm = true;
+    }
+
+    private async Task SaveReview()
+    {
+        if (editingReview.Id == 0)
+            await ReviewService.CreateAsync(editingReview);
+        else
+            await ReviewService.UpdateAsync(editingReview);
+
+        showForm = false;
+        editingReview = new Review();
+        await LoadData();
+    }
+
+    private void CancelEdit()
+    {
+        showForm = false;
+        editingReview = new Review();
+    }
+
+    private async Task DeleteReview(int id)
+    {
+        await ReviewService.DeleteAsync(id);
+        await LoadData();
+    }
+}

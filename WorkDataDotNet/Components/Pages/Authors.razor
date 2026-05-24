@@ -1,0 +1,156 @@
+@page "/authors"
+@using WorkDataDotNet.Models
+@using WorkDataDotNet.Services
+@inject ICrudService<Author> AuthorService
+@rendermode InteractiveServer
+
+<PageTitle>Автори</PageTitle>
+
+<h3>Автори</h3>
+
+<div class="mb-3">
+    <button class="btn btn-primary" @onclick="ShowCreateForm">
+        <i class="bi bi-plus-circle"></i> Додати автора
+    </button>
+</div>
+
+@if (showForm)
+{
+    <div class="card mb-3">
+        <div class="card-header">
+            <h5>@(editingAuthor.Id == 0 ? "Новий автор" : "Редагування автора")</h5>
+        </div>
+        <div class="card-body">
+            <EditForm Model="editingAuthor" OnValidSubmit="SaveAuthor">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Ім'я</label>
+                        <InputText class="form-control" @bind-Value="editingAuthor.FirstName" />
+                        <ValidationMessage For="@(() => editingAuthor.FirstName)" />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Прізвище</label>
+                        <InputText class="form-control" @bind-Value="editingAuthor.LastName" />
+                        <ValidationMessage For="@(() => editingAuthor.LastName)" />
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-8 mb-3">
+                        <label class="form-label">Біографія</label>
+                        <InputTextArea class="form-control" rows="3" @bind-Value="editingAuthor.Bio" />
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Дата народження</label>
+                        <InputDate class="form-control" @bind-Value="editingAuthor.BirthDate" />
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-success me-2">Зберегти</button>
+                <button type="button" class="btn btn-secondary" @onclick="CancelEdit">Скасувати</button>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (authors == null)
+{
+    <p>Завантаження...</p>
+}
+else if (!authors.Any())
+{
+    <p class="text-muted">Авторів не знайдено.</p>
+}
+else
+{
+    <table class="table table-striped table-hover">
+        <thead class="table-dark">
+            <tr>
+                <th>ID</th>
+                <th>Ім'я</th>
+                <th>Прізвище</th>
+                <th>Дата народження</th>
+                <th>Кількість книг</th>
+                <th>Дії</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var author in authors)
+            {
+                <tr>
+                    <td>@author.Id</td>
+                    <td>@author.FirstName</td>
+                    <td>@author.LastName</td>
+                    <td>@author.BirthDate?.ToString("dd.MM.yyyy")</td>
+                    <td><span class="badge bg-info">@author.Books.Count</span></td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => EditAuthor(author)">Редагувати</button>
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAuthor(author.Id)">Видалити</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Author>? authors;
+    private Author editingAuthor = new();
+    private bool showForm;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        authors = await AuthorService.GetAllAsync();
+    }
+
+    private void ShowCreateForm()
+    {
+        editingAuthor = new Author();
+        showForm = true;
+    }
+
+    private void EditAuthor(Author author)
+    {
+        editingAuthor = new Author
+        {
+            Id = author.Id,
+            FirstName = author.FirstName,
+            LastName = author.LastName,
+            Bio = author.Bio,
+            BirthDate = author.BirthDate
+        };
+        showForm = true;
+    }
+
+    private async Task SaveAuthor()
+    {
+        if (editingAuthor.Id == 0)
+            await AuthorService.CreateAsync(editingAuthor);
+        else
+            await AuthorService.UpdateAsync(editingAuthor);
+
+        showForm = false;
+        editingAuthor = new Author();
+        await LoadData();
+    }
+
+    private void CancelEdit()
+    {
+        showForm = false;
+        editingAuthor = new Author();
+    }
+
+    private async Task DeleteAuthor(int id)
+    {
+        await AuthorService.DeleteAsync(id);
+        await LoadData();
+    }
+}

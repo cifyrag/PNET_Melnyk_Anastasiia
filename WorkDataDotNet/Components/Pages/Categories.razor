@@ -1,0 +1,139 @@
+@page "/categories"
+@using WorkDataDotNet.Models
+@using WorkDataDotNet.Services
+@inject ICrudService<Category> CategoryService
+@rendermode InteractiveServer
+
+<PageTitle>Категорії</PageTitle>
+
+<h3>Категорії</h3>
+
+<div class="mb-3">
+    <button class="btn btn-primary" @onclick="ShowCreateForm">
+        <i class="bi bi-plus-circle"></i> Додати категорію
+    </button>
+</div>
+
+@if (showForm)
+{
+    <div class="card mb-3">
+        <div class="card-header">
+            <h5>@(editingCategory.Id == 0 ? "Нова категорія" : "Редагування категорії")</h5>
+        </div>
+        <div class="card-body">
+            <EditForm Model="editingCategory" OnValidSubmit="SaveCategory">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="mb-3">
+                    <label class="form-label">Назва</label>
+                    <InputText class="form-control" @bind-Value="editingCategory.Name" />
+                    <ValidationMessage For="@(() => editingCategory.Name)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Опис</label>
+                    <InputTextArea class="form-control" rows="3" @bind-Value="editingCategory.Description" />
+                </div>
+
+                <button type="submit" class="btn btn-success me-2">Зберегти</button>
+                <button type="button" class="btn btn-secondary" @onclick="CancelEdit">Скасувати</button>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (categories == null)
+{
+    <p>Завантаження...</p>
+}
+else if (!categories.Any())
+{
+    <p class="text-muted">Категорії не знайдені.</p>
+}
+else
+{
+    <table class="table table-striped table-hover">
+        <thead class="table-dark">
+            <tr>
+                <th>ID</th>
+                <th>Назва</th>
+                <th>Опис</th>
+                <th>Кількість книг</th>
+                <th>Дії</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var cat in categories)
+            {
+                <tr>
+                    <td>@cat.Id</td>
+                    <td>@cat.Name</td>
+                    <td>@cat.Description</td>
+                    <td><span class="badge bg-info">@cat.Books.Count</span></td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => EditCategory(cat)">Редагувати</button>
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteCategory(cat.Id)">Видалити</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Category>? categories;
+    private Category editingCategory = new();
+    private bool showForm;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        categories = await CategoryService.GetAllAsync();
+    }
+
+    private void ShowCreateForm()
+    {
+        editingCategory = new Category();
+        showForm = true;
+    }
+
+    private void EditCategory(Category cat)
+    {
+        editingCategory = new Category
+        {
+            Id = cat.Id,
+            Name = cat.Name,
+            Description = cat.Description
+        };
+        showForm = true;
+    }
+
+    private async Task SaveCategory()
+    {
+        if (editingCategory.Id == 0)
+            await CategoryService.CreateAsync(editingCategory);
+        else
+            await CategoryService.UpdateAsync(editingCategory);
+
+        showForm = false;
+        editingCategory = new Category();
+        await LoadData();
+    }
+
+    private void CancelEdit()
+    {
+        showForm = false;
+        editingCategory = new Category();
+    }
+
+    private async Task DeleteCategory(int id)
+    {
+        await CategoryService.DeleteAsync(id);
+        await LoadData();
+    }
+}

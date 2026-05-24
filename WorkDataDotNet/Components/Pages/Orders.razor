@@ -1,0 +1,250 @@
+@page "/orders"
+@using WorkDataDotNet.Models
+@using WorkDataDotNet.Services
+@inject IOrderService OrderService
+@inject ICrudService<Customer> CustomerService
+@inject IBookService BookService
+@rendermode InteractiveServer
+
+<PageTitle>Замовлення</PageTitle>
+
+<h3>Замовлення</h3>
+
+<div class="mb-3">
+    <button class="btn btn-primary" @onclick="ShowCreateForm">
+        <i class="bi bi-plus-circle"></i> Нове замовлення
+    </button>
+</div>
+
+@if (showForm)
+{
+    <div class="card mb-3">
+        <div class="card-header">
+            <h5>Нове замовлення</h5>
+        </div>
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label">Клієнт</label>
+                <select class="form-select" @bind="newOrder.CustomerId">
+                    <option value="0">-- Виберіть клієнта --</option>
+                    @if (customers != null)
+                    {
+                        @foreach (var c in customers)
+                        {
+                            <option value="@c.Id">@c.FullName (@c.Email)</option>
+                        }
+                    }
+                </select>
+            </div>
+
+            <h6>Позиції замовлення</h6>
+            @for (int i = 0; i < orderItems.Count; i++)
+            {
+                var index = i;
+                <div class="row mb-2">
+                    <div class="col-md-5">
+                        <select class="form-select" @bind="orderItems[index].BookId">
+                            <option value="0">-- Виберіть книгу --</option>
+                            @if (books != null)
+                            {
+                                @foreach (var b in books)
+                                {
+                                    <option value="@b.Id">@b.Title (@b.Price.ToString("C"))</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <input type="number" class="form-control" min="1" placeholder="Кількість" @bind="orderItems[index].Quantity" />
+                    </div>
+                    <div class="col-md-2">
+                        <button class="btn btn-outline-danger btn-sm" @onclick="() => RemoveItem(index)">Видалити</button>
+                    </div>
+                </div>
+            }
+
+            <button type="button" class="btn btn-outline-secondary btn-sm mb-3" @onclick="AddItem">+ Додати позицію</button>
+
+            <div>
+                <button class="btn btn-success me-2" @onclick="SaveOrder">Зберегти замовлення</button>
+                <button class="btn btn-secondary" @onclick="CancelEdit">Скасувати</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (orders == null)
+{
+    <p>Завантаження...</p>
+}
+else if (!orders.Any())
+{
+    <p class="text-muted">Замовлень не знайдено.</p>
+}
+else
+{
+    <table class="table table-striped table-hover">
+        <thead class="table-dark">
+            <tr>
+                <th>ID</th>
+                <th>Клієнт</th>
+                <th>Дата</th>
+                <th>Сума</th>
+                <th>Статус</th>
+                <th>Позицій</th>
+                <th>Дії</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var order in orders)
+            {
+                <tr>
+                    <td>@order.Id</td>
+                    <td>@order.Customer?.FullName</td>
+                    <td>@order.OrderDate.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>@order.TotalAmount.ToString("C")</td>
+                    <td>
+                        <select class="form-select form-select-sm" style="width: auto; display: inline-block;"
+                                value="@((int)order.Status)"
+                                @onchange="(e) => ChangeStatus(order.Id, e)">
+                            @foreach (OrderStatus status in Enum.GetValues<OrderStatus>())
+                            {
+                                <option value="@((int)status)">@GetStatusName(status)</option>
+                            }
+                        </select>
+                    </td>
+                    <td><span class="badge bg-info">@order.OrderItems.Count</span></td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-info me-1" @onclick="() => ToggleDetails(order.Id)">Деталі</button>
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteOrder(order.Id)">Видалити</button>
+                    </td>
+                </tr>
+                @if (expandedOrderId == order.Id)
+                {
+                    <tr>
+                        <td colspan="7">
+                            <div class="p-2 bg-light">
+                                <table class="table table-sm mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Книга</th>
+                                            <th>Кількість</th>
+                                            <th>Ціна за од.</th>
+                                            <th>Сума</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var item in order.OrderItems)
+                                        {
+                                            <tr>
+                                                <td>@item.Book?.Title</td>
+                                                <td>@item.Quantity</td>
+                                                <td>@item.UnitPrice.ToString("C")</td>
+                                                <td>@item.Subtotal.ToString("C")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Order>? orders;
+    private List<Customer>? customers;
+    private List<Book>? books;
+    private Order newOrder = new();
+    private List<OrderItem> orderItems = new() { new OrderItem() };
+    private bool showForm;
+    private int? expandedOrderId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        orders = await OrderService.GetAllOrdersAsync();
+        customers = await CustomerService.GetAllAsync();
+        books = await BookService.GetAllBooksAsync();
+    }
+
+    private void ShowCreateForm()
+    {
+        newOrder = new Order();
+        orderItems = new List<OrderItem> { new OrderItem() };
+        showForm = true;
+    }
+
+    private void AddItem()
+    {
+        orderItems.Add(new OrderItem());
+    }
+
+    private void RemoveItem(int index)
+    {
+        if (orderItems.Count > 1)
+            orderItems.RemoveAt(index);
+    }
+
+    private async Task SaveOrder()
+    {
+        if (newOrder.CustomerId == 0) return;
+
+        foreach (var item in orderItems)
+        {
+            if (item.BookId == 0 || item.Quantity <= 0) continue;
+            var book = books?.FirstOrDefault(b => b.Id == item.BookId);
+            if (book != null) item.UnitPrice = book.Price;
+            newOrder.OrderItems.Add(item);
+        }
+
+        if (!newOrder.OrderItems.Any()) return;
+
+        await OrderService.CreateOrderAsync(newOrder);
+        showForm = false;
+        await LoadData();
+    }
+
+    private void CancelEdit()
+    {
+        showForm = false;
+        newOrder = new Order();
+    }
+
+    private async Task ChangeStatus(int orderId, ChangeEventArgs e)
+    {
+        if (Enum.TryParse<OrderStatus>(e.Value?.ToString(), out var status))
+        {
+            await OrderService.UpdateOrderStatusAsync(orderId, status);
+            await LoadData();
+        }
+    }
+
+    private async Task DeleteOrder(int id)
+    {
+        await OrderService.DeleteOrderAsync(id);
+        await LoadData();
+    }
+
+    private void ToggleDetails(int orderId)
+    {
+        expandedOrderId = expandedOrderId == orderId ? null : orderId;
+    }
+
+    private string GetStatusName(OrderStatus status) => status switch
+    {
+        OrderStatus.New => "Новий",
+        OrderStatus.Processing => "В обробці",
+        OrderStatus.Shipped => "Відправлений",
+        OrderStatus.Delivered => "Доставлений",
+        OrderStatus.Cancelled => "Скасований",
+        _ => status.ToString()
+    };
+}
